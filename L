@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Published Pläne Export</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 16px;
+      background: #f5f5f5;
+      color: #111;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input, button {
+      font-size: 16px;
+      padding: 10px 12px;
+    }
+    input {
+      flex: 1;
+      min-width: 220px;
+    }
+    textarea {
+      width: 100%;
+      height: 70vh;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      padding: 12px;
+      box-sizing: border-box;
+      background: #fff;
+      color: #111;
+    }
+    #status {
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <input id="apiKey" type="password" placeholder="JSONBin X-Master-Key oder X-Access-Key" />
+    <button id="loadBtn" type="button">Laden</button>
+    <button id="copyBtn" type="button">Kopieren</button>
+  </div>
+  <div id="status">Bereit. Schlüssel eingeben und auf „Laden“ tippen.</div>
+  <textarea id="output" readonly placeholder="Hier erscheinen nur publishedPlaene..."></textarea>
+
+  <script>
+    const BIN_ID = "6afb5266ffd5d16053c67bce";
+    const URL = `https://api.jsonbin.io/v3/b/${BIN_ID}/latest`;
+
+    const keyInput = document.getElementById("apiKey");
+    const loadBtn = document.getElementById("loadBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const output = document.getElementById("output");
+    const statusEl = document.getElementById("status");
+
+    loadBtn.addEventListener("click", async () => {
+      const key = keyInput.value.trim();
+      if (!key) {
+        statusEl.textContent = "Bitte zuerst den JSONBin-Schlüssel eingeben.";
+        return;
+      }
+      statusEl.textContent = "Lade Daten...";
+      try {
+        const res = await fetch(URL, {
+          headers: {
+            "X-Master-Key": key
+          }
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        const root = json.record && typeof json.record === "object" ? json.record : json;
+        const published = root.publishedPlaene;
+
+        if (published === undefined) {
+          statusEl.textContent = "Geladen, aber 'publishedPlaene' wurde nicht gefunden.";
+          output.value = JSON.stringify(root, null, 2);
+          return;
+        }
+
+        output.value = JSON.stringify(published, null, 2);
+        statusEl.textContent = "publishedPlaene erfolgreich geladen.";
+      } catch (err) {
+        statusEl.textContent = `Fehler beim Laden: ${err.message}`;
+      }
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!output.value) return;
+      try {
+        await navigator.clipboard.writeText(output.value);
+        statusEl.textContent = "In die Zwischenablage kopiert.";
+      } catch (_) {
+        output.focus();
+        output.select();
+        output.setSelectionRange(0, output.value.length);
+        document.execCommand("copy");
+        statusEl.textContent = "Markiert / per Fallback kopiert.";
+      }
+    });
+  </script>
+</body>
+</html>
